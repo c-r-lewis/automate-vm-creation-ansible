@@ -3,6 +3,12 @@
   vars_files:
   - ./vm-config.yml
   tasks: 
-  - name: debug
-    ansible.builtin.debug: 
-      msg: VM name {{ vm_name }}
+  - name: Define a new network
+    community.libvirt.virt_net:
+      command: define
+      name: "{{ network_name }}"
+      xml: "{{ lookup('template', 'networks/' + network_name + '.xml') }}"
+  - name: Start a network
+    community.libvirt.virt_net:
+      command: create
+      name: "{{ network_name }}"
