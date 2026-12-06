@@ -2,7 +2,7 @@ base_dir: /var/lib/libvirt/images/base
 disk_dir: /var/lib/libvirt/images
 
 vm_defaults:
-  base_image: https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/debian-13-generic-amd64-20250806-2196.qcow2
+  base_image: https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/debian-13-genericcloud-amd64-20250806-2196.qcow2
   image_checksum: sha512:https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/SHA512SUMS
   disk_size: 20
   memory: 2048
