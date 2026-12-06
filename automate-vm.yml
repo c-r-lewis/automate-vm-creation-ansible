@@ -1,0 +1,8 @@
+- name: Automate VM creation
+  hosts: local
+  vars_files:
+  - ./vm-config.yml
+  tasks: 
+  - name: debug
+    ansible.builtin.debug: 
+      msg: VM name {{ vm_name }}
