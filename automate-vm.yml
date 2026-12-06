@@ -4,37 +4,53 @@
   vars_files:
   - ./vm-config.yml
   tasks:
-  - name: Define a new network
+  - name: Define networks
     community.libvirt.virt_net:
       command: define
-      name: "{{ network_name }}"
-      xml: "{{ lookup('template', 'templates/networks/' + network_name + '.xml.j2') }}"
-  - name: Start a network
+      name: "{{ net.name }}"
+      xml: "{{ lookup('template', net.xml_file) }}"
+    loop: "{{ networks }}"
+    loop_control:
+      loop_var: net
+      label: "{{ net.name }}"
+
+  - name: Ensure networks are active
     community.libvirt.virt_net:
-      command: create
-      name: "{{ network_name }}"
-  - name: Create VM
+      name: "{{ net.name }}"
+      state: active
+    loop: "{{ networks }}"
+    loop_control:
+      loop_var: net
+      label: "{{ net.name }}"
+
+  - name: Create VMs
     community.libvirt.virt_cloud_instance:
-      name: "{{ vm_name }}"
-      base_image: "{{ base_image }}"
-      image_cache_dir: /var/lib/libvirt/images/base
-      image_checksum: "{{ image_checksum }}"
+      name: "{{ vm.name }}"
+      base_image: "{{ vm_cfg.base_image }}"
+      image_cache_dir: "{{ base_dir }}"
+      image_checksum: "{{ vm_cfg.image_checksum }}"
       disks:
-        - path: /var/lib/libvirt/images/{{ vm_name }}.qcow2
-          size: "{{ disk_size }}"
+        - path: "{{ disk_dir }}/{{ vm.name }}.qcow2"
+          size: "{{ vm_cfg.disk_size }}"
           format: qcow2
-      memory: "{{ memory }}"
-      vcpus: "{{ vcpus }}"
+      memory: "{{ vm_cfg.memory }}"
+      vcpus: "{{ vm_cfg.vcpus }}"
       osinfo:
-        name: "{{ os_name }}"
+        name: "{{ vm_cfg.os_name }}"
       networks:
-        - network: "{{ network_name }}"
+        - network: "{{ vm_cfg.network }}"
       # Without graphics the module passes --graphics none, which leaves the VM
       # with no video device; the Debian cloud image then reboot-loops right after GRUB.
       video:
         model: virtio
       cloud_init:
-        user_data: "{{ lookup('template', 'templates/cloud-init/' + vm_name + '.yml.j2') }}"
+        user_data: "{{ lookup('template', vm_cfg.user_data_file) }}"
         meta_data: |
-          instance-id: {{ vm_name }}
-          local-hostname: {{ vm_name }}
+          instance-id: {{ vm.name }}
+          local-hostname: {{ vm.name }}
+    vars:
+      vm_cfg: "{{ vm_defaults | combine(vm) }}"
+    loop: "{{ vms }}"
+    loop_control:
+      loop_var: vm
+      label: "{{ vm.name }}"

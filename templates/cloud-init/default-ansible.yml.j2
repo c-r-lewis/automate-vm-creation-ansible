@@ -6,4 +6,4 @@ users:
     shell: /bin/bash
     sudo: 'ALL=(ALL) NOPASSWD:ALL'
     ssh_authorized_keys:
-      - "{{ lookup('file', ssh_public_key) }}"
+      - "{{ lookup('file', vm_cfg.ssh_public_key_file) }}"

@@ -1,10 +1,25 @@
-vm_name: vm-1
-network_name: b2b-lab
-bridge_name: virbr1
-base_image: https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/debian-13-generic-amd64-20250806-2196.qcow2
-image_checksum: sha512:https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/SHA512SUMS
-disk_size: 20
-memory: 2048
-vcpus: 2
-username: test
-os_name: debian13
+base_dir: /var/lib/libvirt/images/base
+disk_dir: /var/lib/libvirt/images
+
+vm_defaults:
+  base_image: https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/debian-13-generic-amd64-20250806-2196.qcow2
+  image_checksum: sha512:https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/SHA512SUMS
+  disk_size: 20
+  memory: 2048
+  vcpus: 2
+  os_name: debian13
+  ssh_public_key_file: ~/.ssh/id_ed25519_b2b.pub
+  user_data_file: templates/cloud-init/default-ansible.yml.j2
+
+networks:
+  - name: b2b-lab
+    bridge_name: virbr1
+    xml_file: templates/networks/default-nat.xml.j2
+
+vms:
+  - name: vm-1
+    network: b2b-lab
+  - name: vm-2
+    network: b2b-lab
+    memory: 4096
+    vcpus: 4
