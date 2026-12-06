@@ -6,10 +6,9 @@
     </nat>
   </forward>
   <bridge name='{{ net.bridge_name }}' stp='off' delay='0'/>
-  <ip address='192.168.123.254' netmask='255.255.255.0'>
+  <ip address='{{ net.subnet | ansible.utils.ipaddr('last_usable') }}' prefix='{{ net.subnet | ansible.utils.ipaddr('prefix') }}'>
     <dhcp>
-      <range start='192.168.123.1' end='192.168.123.199'/>
+      <range start='{{ net.dhcp_start }}' end='{{ net.dhcp_end }}'/>
     </dhcp>
   </ip>
 </network>
-

@@ -1,0 +1,11 @@
+version: 2
+ethernets:
+  enp1s0:
+    addresses:
+      - {{ vm.ip }}/{{ net.subnet | ansible.utils.ipaddr('prefix') }}
+    routes:
+      - to: 0.0.0.0/0
+        via: {{ net.subnet | ansible.utils.ipaddr('last_usable') }}
+    nameservers:
+      addresses:
+        - {{ net.subnet | ansible.utils.ipaddr('last_usable') }}

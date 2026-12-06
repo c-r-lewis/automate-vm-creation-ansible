@@ -10,16 +10,24 @@ vm_defaults:
   os_name: debian13
   ssh_public_key_file: ~/.ssh/id_ed25519_b2b.pub
   user_data_file: templates/cloud-init/default-ansible.yml.j2
+  network_config_file: templates/cloud-init/network-static.yml.j2
 
 networks:
   - name: b2b-lab
     bridge_name: virbr1
     xml_file: templates/networks/default-nat.xml.j2
+    subnet: 192.168.123.0/24   # the gateway is the last usable address (.254)
+    dhcp_start: 192.168.123.1
+    dhcp_end: 192.168.123.199
 
+# Each VM gets a fixed `ip`, configured inside the guest by cloud-init. It must be
+# in its network's subnet and outside the network's DHCP range.
 vms:
   - name: vm-1
     network: b2b-lab
+    ip: 192.168.123.201
   - name: vm-2
     network: b2b-lab
+    ip: 192.168.123.202
     memory: 4096
     vcpus: 4

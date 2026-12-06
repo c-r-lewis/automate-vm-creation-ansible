@@ -4,6 +4,34 @@
   vars_files:
   - ./vm-config.yml
   tasks:
+  - name: Check VM names and IPs are unique
+    ansible.builtin.assert:
+      that:
+        - vms | map(attribute='name') | unique | length == vms | length
+        - vms | map(attribute='ip') | unique | length == vms | length
+      fail_msg: Two VMs share a name or an IP in vm-config.yml.
+      quiet: true
+
+  - name: Check each VM's network and IP
+    ansible.builtin.assert:
+      that:
+        - net is not none
+        - vm.ip is ansible.utils.ipv4_address
+        - vm.ip is ansible.utils.in_network(net.subnet)
+        - ip_int < (net.dhcp_start | ansible.utils.ipaddr('int'))
+          or ip_int > (net.dhcp_end | ansible.utils.ipaddr('int'))
+      fail_msg: >-
+        {{ vm.name }}: network '{{ vm.network | default('') }}' must be listed in `networks`,
+        and {{ vm.ip }} must be in its subnet, outside its DHCP range.
+      quiet: true
+    vars:
+      net: "{{ networks | selectattr('name', 'equalto', vm.network | default('')) | first | default(none) }}"
+      ip_int: "{{ vm.ip | ansible.utils.ipaddr('int') }}"
+    loop: "{{ vms }}"
+    loop_control:
+      loop_var: vm
+      label: "{{ vm.name }}"
+
   - name: Define networks
     community.libvirt.virt_net:
       command: define
@@ -23,12 +51,25 @@
       loop_var: net
       label: "{{ net.name }}"
 
+  # Download each base image once, before the VMs are created, so
+  # they don't all fetch the same file. Re-runs only re-check the checksum.
+  - name: Download base images
+    ansible.builtin.get_url:
+      url: "{{ img.base_image }}"
+      dest: "{{ base_dir }}/{{ img.base_image | basename }}"
+      checksum: "{{ img.image_checksum }}"
+      mode: "0644"
+    loop: "{{ [vm_defaults] | product(vms) | map('combine') | unique(attribute='base_image') }}"
+    loop_control:
+      loop_var: img
+      label: "{{ img.base_image | basename }}"
+
+  # Started in the background (poll: 0) so all VMs are created at the same time.
   - name: Create VMs
     community.libvirt.virt_cloud_instance:
       name: "{{ vm.name }}"
       base_image: "{{ vm_cfg.base_image }}"
       image_cache_dir: "{{ base_dir }}"
-      image_checksum: "{{ vm_cfg.image_checksum }}"
       disks:
         - path: "{{ disk_dir }}/{{ vm.name }}.qcow2"
           size: "{{ vm_cfg.disk_size }}"
@@ -45,12 +86,16 @@
         model: virtio
       cloud_init:
         user_data: "{{ lookup('template', vm_cfg.user_data_file) }}"
+        network_config: "{{ lookup('template', vm_cfg.network_config_file) }}"
         meta_data: |
           instance-id: {{ vm.name }}
           local-hostname: {{ vm.name }}
     vars:
       vm_cfg: "{{ vm_defaults | combine(vm) }}"
+      net: "{{ networks | selectattr('name', 'equalto', vm_cfg.network) | first }}"
+    async: 600
+    poll: 0
     loop: "{{ vms }}"
     loop_control:
       loop_var: vm
-      label: "{{ vm.name }}"
+      label: "{{ vm.name }} ({{ vm.ip }})"
