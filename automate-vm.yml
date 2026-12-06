@@ -1,14 +1,40 @@
 - name: Automate VM creation
+  become: true
   hosts: local
   vars_files:
   - ./vm-config.yml
-  tasks: 
+  tasks:
   - name: Define a new network
     community.libvirt.virt_net:
       command: define
       name: "{{ network_name }}"
-      xml: "{{ lookup('template', 'networks/' + network_name + '.xml') }}"
+      xml: "{{ lookup('template', 'templates/networks/' + network_name + '.xml.j2') }}"
   - name: Start a network
     community.libvirt.virt_net:
       command: create
       name: "{{ network_name }}"
+  - name: Create VM
+    community.libvirt.virt_cloud_instance:
+      name: "{{ vm_name }}"
+      base_image: "{{ base_image }}"
+      image_cache_dir: /var/lib/libvirt/images/base
+      image_checksum: "{{ image_checksum }}"
+      disks:
+        - path: /var/lib/libvirt/images/{{ vm_name }}.qcow2
+          size: "{{ disk_size }}"
+          format: qcow2
+      memory: "{{ memory }}"
+      vcpus: "{{ vcpus }}"
+      osinfo:
+        name: "{{ os_name }}"
+      networks:
+        - network: "{{ network_name }}"
+      # Without graphics the module passes --graphics none, which leaves the VM
+      # with no video device; the Debian cloud image then reboot-loops right after GRUB.
+      video:
+        model: virtio
+      cloud_init:
+        user_data: "{{ lookup('template', 'templates/cloud-init/' + vm_name + '.yml.j2') }}"
+        meta_data: |
+          instance-id: {{ vm_name }}
+          local-hostname: {{ vm_name }}

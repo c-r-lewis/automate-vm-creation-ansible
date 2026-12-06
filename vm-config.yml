@@ -1,3 +1,10 @@
 vm_name: vm-1
 network_name: b2b-lab
 bridge_name: virbr1
+base_image: https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/debian-13-generic-amd64-20250806-2196.qcow2
+image_checksum: sha512:https://cloudfront.debian.net/cdimage/cloud/trixie/20250806-2196/SHA512SUMS
+disk_size: 20
+memory: 2048
+vcpus: 2
+username: test
+os_name: debian13
