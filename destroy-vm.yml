@@ -1,0 +1,81 @@
+- name: Delete the VMs and networks from vm-config.yml
+  become: true
+  hosts: local
+  vars_files:
+  - ./vm-config.yml
+  vars:
+    # -e vm_name=vm-1 deletes only that VM and keeps the networks
+    targets: "{{ [vm_name] if vm_name is defined else vms | map(attribute='name') | list }}"
+    # -e delete_base_images=true also removes the downloaded cloud images
+    delete_base_images: false
+  tasks:
+  - name: Check the VM to delete is in vm-config.yml
+    ansible.builtin.assert:
+      that: vm_name in vms | map(attribute='name')
+      fail_msg: "No VM named '{{ vm_name }}' in vm-config.yml."
+      quiet: true
+    when: vm_name is defined
+
+  # `undefine` fails on a VM that doesn't exist, so only touch the ones that do.
+  - name: List existing VMs
+    community.libvirt.virt:
+      command: list_vms
+    register: existing
+
+  - name: Stop VMs
+    community.libvirt.virt:
+      name: "{{ vm }}"
+      state: destroyed
+    loop: "{{ targets | intersect(existing.list_vms) }}"
+    loop_control:
+      loop_var: vm
+
+  # These flags drop UEFI NVRAM and snapshot metadata, which block a plain undefine.
+  # Not `force`: it adds delete_volumes, which deletes every file attached to the VM
+  # (an installer ISO from a shared pool too). The next task removes only its disk.
+  - name: Undefine VMs
+    community.libvirt.virt:
+      name: "{{ vm }}"
+      command: undefine
+      flags: [managed_save, snapshots_metadata, nvram, checkpoints_metadata]
+    loop: "{{ targets | intersect(existing.list_vms) }}"
+    loop_control:
+      loop_var: vm
+
+  - name: Delete VM disks
+    ansible.builtin.file:
+      path: "{{ disk_dir }}/{{ vm }}.qcow2"
+      state: absent
+    loop: "{{ targets }}"
+    loop_control:
+      loop_var: vm
+
+  # A recreated VM gets the same IP but a new host key, which SSH would refuse
+  - name: Forget the VMs' SSH host keys
+    become: false
+    ansible.builtin.known_hosts:
+      name: "{{ vm.ip }}"
+      state: absent
+    loop: "{{ vms | selectattr('name', 'in', targets) }}"
+    loop_control:
+      loop_var: vm
+      label: "{{ vm.name }} ({{ vm.ip }})"
+
+  - name: Delete networks
+    community.libvirt.virt_net:
+      name: "{{ net.name }}"
+      state: absent
+    loop: "{{ networks }}"
+    loop_control:
+      loop_var: net
+      label: "{{ net.name }}"
+    when: vm_name is not defined
+
+  - name: Delete base images
+    ansible.builtin.file:
+      path: "{{ base_dir }}/{{ img }}"
+      state: absent
+    loop: "{{ [vm_defaults] | product(vms) | map('combine') | map(attribute='base_image') | map('basename') | unique }}"
+    loop_control:
+      loop_var: img
+    when: delete_base_images | bool
